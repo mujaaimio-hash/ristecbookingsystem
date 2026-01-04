@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RISTEC Port Dickson | Training & Hospitality</title> 
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        :root { --primary: #003366; --accent: #eab308; --bg-body: #f3f4f6; --text-dark: #1e293b; --card-radius: 16px; }
+        body { font-family: 'Outfit', sans-serif; background-color: var(--bg-body); color: var(--text-dark); padding-top: 0; }
+        
+        .top-bar { background-color: #0f172a; color: white; padding: 8px 0; font-size: 0.85rem; }
+        .lang-select { background: rgba(255,255,255,0.15); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 2px 10px; border-radius: 4px; font-size: 0.8rem; cursor: pointer; }
+        .lang-select option { color: #333; }
+
+        .navbar { background: white; box-shadow: 0 4px 20px rgba(0,0,0,0.05); padding: 10px 0; sticky-top: 0;}
+        .navbar-brand { font-weight: 800; font-size: 1.6rem; color: var(--primary); letter-spacing: -0.5px; display: flex; align-items: center; }
+        .nav-link { font-weight: 600; color: var(--text-dark); margin: 0 10px; transition: 0.3s; }
+        .nav-link:hover { color: var(--primary); }
+        .btn-book-nav { background: var(--primary); color: white; padding: 10px 30px; border-radius: 50px; font-weight: 600; text-decoration: none; display: inline-block; }
+        .btn-book-nav:hover { background: #002244; color: white; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,51,102,0.3); }
+
+        .hero-section { position: relative; height: 85vh; min-height: 600px; overflow: hidden; display: flex; align-items: center; }
+        .hero-bg-video { position: absolute; top: 50%; left: 50%; min-width: 100%; min-height: 100%; width: auto; height: auto; transform: translate(-50%, -50%); z-index: 0; object-fit: cover; }
+        .hero-overlay { position: absolute; inset: 0; background: linear-gradient(to right, rgba(0, 51, 102, 0.9), rgba(0, 51, 102, 0.5), rgba(0,0,0,0.2)); z-index: 1; }
+        .hero-content { position: relative; z-index: 2; color: white; max-width: 750px; padding: 20px; }
+        
+        .nav-pills .nav-link { background: white; color: var(--text-dark); border: 2px solid #e2e8f0; border-radius: 50px; padding: 12px 30px; font-weight: 700; margin-right: 10px; transition: all 0.3s; margin-bottom: 10px; }
+        .nav-pills .nav-link.active { background: var(--primary); color: white; border-color: var(--primary); transform: scale(1.05); }
+
+        .room-card { background: white; border: none; border-radius: var(--card-radius); overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.05); transition: 0.3s; height: 100%; display: flex; flex-direction: column; }
+        .room-card:hover { transform: translateY(-10px); box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
+        .room-img-wrapper { height: 220px; position: relative; overflow: hidden; }
+        .room-img-wrapper img { width: 100%; height: 100%; object-fit: cover; transition: 0.7s; }
+        .room-card:hover img { transform: scale(1.1); }
+        .stock-badge { position: absolute; top: 15px; right: 15px; background: white; color: var(--primary); padding: 5px 12px; border-radius: 30px; font-size: 0.8rem; font-weight: 800; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .category-badge { position: absolute; top: 15px; left: 15px; background: rgba(0,0,0,0.6); color: white; padding: 5px 12px; border-radius: 30px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+        .room-body { padding: 25px; flex-grow: 1; display: flex; flex-direction: column; }
+        .room-title { font-weight: 800; font-size: 1.15rem; color: var(--primary); margin-bottom: 5px; line-height: 1.3; }
+        .price-text { color: var(--accent); font-weight: 800; font-size: 1.3rem; }
+        .btn-select { width: 100%; padding: 12px; border-radius: 12px; font-weight: 700; background: var(--primary); color: white; border: none; margin-top: auto; transition: 0.3s; }
+        .btn-select:hover { background: #002244; }
+
+        .access-btn { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: white; width: 30px; height: 30px; border-radius: 50%; font-size: 0.8rem; }
+        body.high-contrast { filter: contrast(130%); background: black !important; color: yellow !important; }
+        body.high-contrast .navbar, body.high-contrast .card { background: #000 !important; border: 2px solid yellow; }
+        
+        .invoice-box { max-width: 800px; margin: auto; padding: 40px; border: 1px solid #eee; background: white; }
+        @media print {
+            body * { visibility: hidden; height: 0; overflow: hidden; }
+            #printableInvoice, #printableInvoice * { visibility: visible; height: auto; overflow: visible; }
+            #printableInvoice { position: fixed; left: 0; top: 0; width: 100%; margin: 0; padding: 20px; background: white; z-index: 99999; border: none !important; }
+            .modal-header, .modal-footer, .btn-close, .modal-backdrop { display: none !important; }
+            html, body { height: 100%; margin: 0 !important; padding: 0 !important; overflow: hidden; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="container d-flex justify-content-between align-items-center">
+            <div class="top-info d-none d-md-block">
+                <span><i class="fa-solid fa-map-pin me-2"></i> Port Dickson, Negeri Sembilan</span>
+                <span><i class="fa-solid fa-phone me-2"></i> 06-646 4646</span>
+            </div>
+            <div class="d-flex align-items-center gap-3 ms-auto">
+                <small class="opacity-75"><i class="fa-solid fa-universal-access"></i></small>
+                <button class="access-btn" onclick="resizeText(1)">A+</button>
+                <button class="access-btn" onclick="resizeText(-1)">A-</button>
+                <button class="access-btn" onclick="toggleContrast()"><i class="fa-solid fa-eye"></i></button>
+                <select class="lang-select ms-2" onchange="changeLanguage(this.value)">
+                    <option value="ms">Bahasa Melayu</option>
+                    <option value="en">English</option>
+                    <option value="zh">中文 (Chinese)</option>
+                    <option value="ta">தமிழ் (Tamil)</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <nav class="navbar navbar-expand-lg sticky-top">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <img src="https://upload.wikimedia.org/wikipedia/en/thumb/d/da/RISDA_logo.svg/2560px-RISDA_logo.svg.png" alt="RISDA Logo" style="height: 55px; margin-right: 15px;" crossorigin="anonymous">
+                <div style="line-height: 1.1;">
+                    <span style="letter-spacing: -0.5px; display: block; font-size: 1.4rem;">RISTEC</span>
+                    <span class="fw-medium text-muted" style="font-size: 0.85rem;">Port Dickson</span>
+                </div>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navContent"><span class="navbar-toggler-icon"></span></button>
+            <div class="collapse navbar-collapse" id="navContent">
+                <ul class="navbar-nav ms-auto align-items-center">
+                    <li class="nav-item"><a class="nav-link" href="#about" data-i18n="nav_about">Tentang Kami</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#booking" data-i18n="nav_book">Tempahan</a></li>
+                    <li class="nav-item ms-2">
+                        <button class="btn btn-outline-primary rounded-pill px-3 py-1" onclick="openSearchModal()">
+                            <i class="fa-solid fa-search me-1"></i> Semak Tempahan
+                        </button>
+                    </li>
+                    <li class="nav-item ms-2">
+                        <span id="systemStatusBadge" class="badge bg-success rounded-pill px-3 py-2" data-i18n="status_open">Sistem Dibuka</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <header class="hero-section" id="about">
+        <video autoplay muted loop playsinline class="hero-bg-video">
+            <source src="public/video.mp4" type="video/mp4">
+            <img src="https://images.unsplash.com/photo-1582719508461-905c673771fd?q=80&w=2525&auto=format&fit=crop">
+        </video>
+        <div class="hero-overlay"></div>
+        <div class="container hero-content">
+            <h1 class="display-4 fw-bold mb-4" data-i18n="hero_title">Pusat Latihan & Peranginan Premier</h1>
+            <p class="lead mb-5 text-white-50" style="font-size: 1.1rem; line-height: 1.8;" data-i18n="hero_desc">
+                Pusat Latihan RISDA (RISTEC) adalah pusat latihan di mana semua kursus untuk kakitangan RISDA anjuran Bahagian Latihan dijalankan. Nikmati fasiliti lengkap di Port Dickson.
+            </p>
+            <a href="#booking" class="btn-book-nav btn-lg"><span data-i18n="btn_start_book">Mula Tempahan</span> <i class="fa-solid fa-arrow-down ms-2"></i></a>
+        </div>
+    </header>
+
+    <section id="booking" class="py-5">
+        <div class="container">
+            <div class="text-center mb-5">
+                <h6 class="text-primary fw-bold letter-spacing-2" data-i18n="sec_subtitle">PILIHAN TEMPAHAN</h6>
+                <h2 class="fw-bold mb-4" data-i18n="sec_title">Penginapan & Fasiliti</h2>
+                <ul class="nav nav-pills justify-content-center mb-5" id="bookingTabs" role="tablist">
+                    <li class="nav-item"><button class="nav-link active" id="pills-acco-tab" data-bs-toggle="pill" data-bs-target="#pills-acco"><i class="fa-solid fa-bed me-2"></i> <span data-i18n="tab_acco">PENGINAPAN</span></button></li>
+                    <li class="nav-item"><button class="nav-link" id="pills-fac-tab" data-bs-toggle="pill" data-bs-target="#pills-fac"><i class="fa-solid fa-dumbbell me-2"></i> <span data-i18n="tab_fac">FASILITI & DEWAN</span></button></li>
+                </ul>
+            </div>
+            <div class="tab-content">
+                <div class="tab-pane fade show active" id="pills-acco"><div id="accommodationContainer" class="row g-4"><div class="col-12 text-center py-5"><div class="spinner-border text-primary"></div></div></div></div>
+                <div class="tab-pane fade" id="pills-fac"><div id="facilityContainer" class="row g-4"></div></div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="bg-dark text-white py-5 mt-5">
+        <div class="container">
+            <div class="row g-4">
+                <div class="col-md-5">
+                    <h4 class="fw-bold mb-3">RISTEC Port Dickson</h4>
+                    <p class="text-white-50 mb-4" data-i18n="footer_desc">Pusat Latihan Risda (RISTEC).</p>
+                    <div class="d-flex align-items-start mb-3"><i class="fa-solid fa-location-dot mt-1 me-3 text-warning"></i><span class="text-white-50">Batu 4, Jalan Pantai, Taman Dato Haji Abdul Samad,<br>71000 Port Dickson, Negeri Sembilan.</span></div>
+                    <div class="d-flex align-items-center"><i class="fa-solid fa-phone me-3 text-warning"></i><span class="text-white-50 fw-bold">06-646 4646</span></div>
+                </div>
+                <div class="col-md-3 offset-md-1">
+                    <h5 class="fw-bold mb-3" data-i18n="footer_links">Pautan</h5>
+                    <ul class="list-unstyled text-white-50"><li class="mb-2"><a href="#" class="text-decoration-none text-white-50">Portal RISDA</a></li><li class="mb-2"><a href="#" class="text-decoration-none text-white-50">e-Latihan</a></li></ul>
+                </div>
+                <div class="col-md-3">
+                    <h5 class="fw-bold mb-3" data-i18n="footer_social">Sosial</h5>
+                    <div class="d-flex gap-3"><a href="#" class="text-white fs-5"><i class="fa-brands fa-facebook"></i></a><a href="#" class="text-white fs-5"><i class="fa-brands fa-instagram"></i></a></div>
+                </div>
+            </div>
+            <div class="border-top border-secondary mt-5 pt-4 text-center text-white-50 small">&copy; 2026 RISTEC.</div>
+        </div>
+    </footer>
+
+    <div class="modal fade" id="searchModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0"><h5 class="modal-title fw-bold">Semak Tempahan</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body p-4 text-center">
+                    <p class="text-muted small mb-3">Masukkan No. Tempahan (Contoh: BK-2026-0022)</p>
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control" id="searchQuery" placeholder="BK-XXXX-XXXX">
+                        <button class="btn btn-primary" onclick="cariTempahan()"><i class="fa-solid fa-search"></i> Cari</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="bookingModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content"><div class="modal-header border-0 pb-0"><div><h5 class="modal-title fw-bold" data-i18n="form_title">Lengkapkan Tempahan</h5><small class="text-muted" data-i18n="form_subtitle">Isi maklumat di bawah</small></div><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><form id="bookingForm"><input type="hidden" id="selectedRoomId"><input type="hidden" id="selectedRoomName"><input type="hidden" id="selectedRoomPrice"><input type="hidden" id="selectedRoomImg"><div class="row g-3"><div class="col-md-6"><label class="small fw-bold text-muted" data-i18n="lbl_name">Nama Penuh</label><input type="text" class="form-control bg-light" id="custName" required></div><div class="col-md-6"><label class="small fw-bold text-muted" data-i18n="lbl_email">Email</label><input type="email" class="form-control bg-light" id="custEmail" required></div><div class="col-md-6"><label class="small fw-bold text-muted" data-i18n="lbl_phone">Telefon</label><input type="tel" class="form-control bg-light" id="custPhone" required></div><div class="col-md-6"><label class="small fw-bold text-muted" data-i18n="lbl_address">Alamat</label><input type="text" class="form-control bg-light" id="custAddress" required></div><div class="col-12"><hr class="my-2 border-light"></div><div class="col-md-6"><label class="small fw-bold text-muted" data-i18n="lbl_start">Mula</label><input type="date" class="form-control border-primary" id="checkIn" required onclick="this.showPicker()"></div><div class="col-md-6"><label class="small fw-bold text-muted" data-i18n="lbl_end">Tamat</label><input type="date" class="form-control border-primary" id="checkOut" required onclick="this.showPicker()"></div></div><div class="mt-4 p-3 bg-light rounded border"><div class="d-flex align-items-center mb-2"><img id="formRoomImg" class="rounded me-3" style="width:50px; height:50px; object-fit:cover;"><div><div class="fw-bold" id="displayRoomName">...</div><div class="text-primary small fw-bold" id="displayPrice">...</div></div></div><div class="d-flex justify-content-between small"><span><span data-i18n="lbl_duration">Tempoh</span>:</span> <strong id="calcDuration">-</strong></div><div class="d-flex justify-content-between small"><span>Subtotal:</span> <strong id="calcSubtotal">-</strong></div><div class="d-flex justify-content-between small text-danger"><span><span id="lblTaxName">Cukai</span>:</span> <strong id="calcSST">-</strong></div><div class="border-top mt-2 pt-2 d-flex justify-content-between fw-bold text-primary fs-5"><span><span data-i18n="lbl_total">Total</span>:</span> <span id="calcTotal">-</span></div></div><button type="submit" class="btn btn-primary w-100 mt-3 py-2 fw-bold rounded-pill" data-i18n="btn_pay_continue">Teruskan Bayaran</button></form></div></div></div></div>
+
+    <div class="modal fade" id="paymentModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0"><h5 class="modal-title fw-bold" data-i18n="pay_header">Pembayaran Selamat</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body p-4 text-center">
+                    <ul class="nav nav-pills justify-content-center mb-3 gap-2" id="payTabs"><li class="nav-item"><button class="nav-link active btn-sm" data-bs-target="#fpx" data-bs-toggle="tab">FPX</button></li><li class="nav-item"><button class="nav-link btn-sm" data-bs-target="#qr" data-bs-toggle="tab">DuitNow</button></li></ul>
+                    <div class="tab-content mb-3"><div class="tab-pane fade show active" id="fpx"><select class="form-select mb-2" id="selectedBank"><option value="">-- Bank --</option><option value="Maybank">Maybank</option><option value="CIMB">CIMB</option></select><div id="bankError" class="text-danger small d-none">Sila pilih bank.</div></div><div class="tab-pane fade" id="qr"><img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=RISTEC-DEMO" class="border p-2 rounded"></div></div>
+                    <div class="bg-light p-3 rounded text-start mb-3"><div class="d-flex justify-content-between small"><span>Item:</span> <strong id="gatewayRoomName">...</strong></div><div class="d-flex justify-content-between small"><span>Tarikh:</span> <strong id="gatewayDates">...</strong></div><div class="d-flex justify-content-between small"><span><span data-i18n="lbl_total">Total</span>:</span> <span id="gatewayTotal" class="fw-bold text-primary">...</span></div><span id="gatewayDuration" class="d-none"></span><span id="gatewaySubtotal" class="d-none"></span><span id="gwTaxName" class="d-none"></span><span id="gatewaySST" class="d-none"></span><img id="gatewayImg" class="d-none"></div>
+                    <button class="btn btn-success w-100 fw-bold rounded-pill" onclick="prosesPembayaran()"><span data-i18n="btn_pay_now">Bayar</span> <span id="payBtnAmount"></span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="invoiceModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white"><h5 class="modal-title fw-bold" data-i18n="success_title">Tempahan Berjaya</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body bg-light p-0">
+                    <div class="invoice-box" id="printableInvoice">
+                        <div class="d-flex justify-content-between border-bottom pb-3 mb-4">
+                            <div class="d-flex align-items-center">
+                                <img src="https://upload.wikimedia.org/wikipedia/en/thumb/d/da/RISDA_logo.svg/2560px-RISDA_logo.svg.png" style="height: 50px; margin-right: 15px;" crossorigin="anonymous">
+                                <div>
+                                    <h4 class="fw-bold text-primary mb-0">INVOIS</h4>
+                                    <small class="d-block text-muted" id="invCompName">RISTEC</small>
+                                    <small class="d-block text-muted" id="invCompReg">...</small>
+                                    <small class="d-block text-muted" id="invCompAddr">...</small>
+                                    <small class="d-block text-muted fw-bold" id="invCompPhone">...</small> </div>
+                            </div>
+                            <div class="text-end">
+                                <small class="text-muted text-uppercase d-block fw-bold" style="font-size: 0.7rem;">No. Invois</small>
+                                <h5 class="fw-bold mb-1" id="invNumber">...</h5>
+                                <div class="small text-muted mb-1">Ref: <span id="invBookingId">...</span></div>
+                                <small class="d-block text-dark" id="invDate">...</small>
+                                <div class="mt-2"><span class="badge bg-success border border-success px-3 py-1 fw-bold" style="font-size: 1rem;">PAID</span></div>
+                            </div>
+                        </div>
+                        <div class="row mb-4">
+                            <div class="col-6"><strong class="text-uppercase small text-muted">Pelanggan:</strong><br><span id="invName" class="fw-bold">...</span><br><small id="invPhone">...</small><br><small id="invEmail">...</small><br><small id="invAddress">...</small></div>
+                            <div class="col-6 text-end"><strong class="text-uppercase small text-muted">Pembayaran:</strong><br><span id="invMethod">...</span></div>
+                        </div>
+                        <table class="table table-bordered mb-4"><thead class="bg-light"><tr><th>Item</th><th class="text-center">Qty</th><th class="text-end">RM</th></tr></thead><tbody><tr><td><strong id="invRoom">...</strong><br><small class="text-muted" id="invDates">...</small></td><td class="text-center" id="invDuration">...</td><td class="text-end" id="invPrice">...</td></tr></tbody></table>
+                        <div class="row justify-content-end"><div class="col-5"><div class="d-flex justify-content-between mb-1"><span>Subtotal:</span> <strong id="invSubtotal">...</strong></div><div class="d-flex justify-content-between mb-1 text-muted"><span id="invTaxName">Cukai:</span> <span id="invSST">...</span></div><div class="d-flex justify-content-between border-top pt-2"><strong class="fs-5">JUMLAH:</strong> <strong class="fs-5 text-primary" id="invTotal">...</strong></div></div></div>
+                        <div class="text-center mt-5 pt-4 border-top"><small class="text-muted fst-italic">Terima kasih. Ini adalah cetakan komputer.</small></div>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button class="btn btn-outline-dark" onclick="window.print()"><i class="fa-solid fa-print me-2"></i> <span data-i18n="btn_print">Cetak</span></button>
+                    <button class="btn btn-outline-primary" onclick="downloadInvoice()"><i class="fa-solid fa-download me-2"></i> PDF</button>
+                    <button class="btn btn-success" data-bs-dismiss="modal" data-i18n="btn_done">Selesai</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script type="module">
+        const SUPABASE_URL = 'https://ttpyotufjrqcahommbut.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR0cHlvdHVmanJxY2Fob21tYnV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY3MDc1OTIsImV4cCI6MjA4MjI4MzU5Mn0.eb814rS0Ah9-j0XXrtt9ltamqGBsWkFLWtOzN-_EgiQ';
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let currentBookingData = {}; let currentRoomId = null; let systemStatus = 'OPEN'; 
+        let companyInfo = { name: 'RISTEC', reg: '', addr: '', phone: '', taxRate: 0, taxName: 'SST' };
+        let currentLang = 'ms';
+
+        // --- DICTIONARY ---
+        const translations = {
+            ms: { 
+                nav_about:"Tentang Kami", nav_book:"Tempahan", status_open:"Sistem Dibuka", status_closed:"Ditutup", status_maint:"Diselenggara",
+                hero_title:"Pusat Latihan & Peranginan Premier", 
+                hero_desc:"Pusat Latihan RISDA (RISTEC) adalah pusat latihan di mana semua kursus untuk kakitangan RISDA anjuran Bahagian Latihan dijalankan. Nikmati fasiliti lengkap di Port Dickson.",
+                btn_start_book:"Mula Tempahan",
+                sec_subtitle:"PILIHAN TEMPAHAN", sec_title:"Penginapan & Fasiliti",
+                tab_acco:"PENGINAPAN", tab_fac:"FASILITI & DEWAN",
+                btn_book:"Tempah", btn_sold:"PENUH", unit:"Unit",
+                footer_desc:"Pusat Latihan Pihak Berkuasa Kemajuan Pekebun Kecil Perusahaan Getah (RISDA).",
+                footer_links:"Pautan", footer_social:"Sosial",
+                form_title:"Lengkapkan Tempahan", form_subtitle:"Isi maklumat di bawah",
+                lbl_name:"Nama Penuh", lbl_email:"Email", lbl_phone:"Telefon", lbl_address:"Alamat",
+                lbl_start:"Mula", lbl_end:"Tamat", lbl_duration:"Tempoh", lbl_total:"Total",
+                btn_pay_continue:"Teruskan Bayaran",
+                pay_header:"Pembayaran Selamat", btn_pay_now:"Bayar",
+                success_title:"Tempahan Berjaya", btn_print:"Cetak", btn_done:"Selesai"
+            },
+            en: { 
+                nav_about:"About Us", nav_book:"Booking", status_open:"System Open", status_closed:"Closed", status_maint:"Maintenance",
+                hero_title:"Premier Training & Resort Center", 
+                hero_desc:"RISDA Training Center (RISTEC) is a training center where all courses for RISDA staff organized by the Training Division are conducted. Enjoy complete facilities in Port Dickson.",
+                btn_start_book:"Start Booking",
+                sec_subtitle:"BOOKING OPTIONS", sec_title:"Accommodation & Facilities",
+                tab_acco:"ACCOMMODATION", tab_fac:"FACILITIES & HALLS",
+                btn_book:"Book", btn_sold:"FULL", unit:"Units",
+                footer_desc:"Rubber Industry Smallholders Development Authority (RISDA) Training Center.",
+                footer_links:"Links", footer_social:"Social",
+                form_title:"Complete Booking", form_subtitle:"Fill in details below",
+                lbl_name:"Full Name", lbl_email:"Email", lbl_phone:"Phone", lbl_address:"Address",
+                lbl_start:"Check-in", lbl_end:"Check-out", lbl_duration:"Duration", lbl_total:"Total",
+                btn_pay_continue:"Continue Payment",
+                pay_header:"Secure Payment", btn_pay_now:"Pay Now",
+                success_title:"Booking Successful", btn_print:"Print", btn_done:"Done"
+            },
+            zh: { 
+                nav_about:"关于我们", nav_book:"预订", status_open:"系统开放", status_closed:"已关闭", status_maint:"维护中",
+                hero_title:"优质培训与度假中心", 
+                hero_desc:"RISDA 培训中心 (RISTEC) 是举办所有由培训部门组织的 RISDA 员工课程的地方。在波德申享受完善的设施。",
+                btn_start_book:"开始预订",
+                sec_subtitle:"预订选项", sec_title:"住宿与设施",
+                tab_acco:"住宿", tab_fac:"设施与礼堂",
+                btn_book:"预订", btn_sold:"满额", unit:"单位",
+                footer_desc:"橡胶工业小农发展局 (RISDA) 培训中心。",
+                footer_links:"链接", footer_social:"社交",
+                form_title:"完成预订", form_subtitle:"填写以下详情",
+                lbl_name:"全名", lbl_email:"电邮", lbl_phone:"电话", lbl_address:"地址",
+                lbl_start:"入住", lbl_end:"退房", lbl_duration:"时长", lbl_total:"总计",
+                btn_pay_continue:"继续付款",
+                pay_header:"安全支付", btn_pay_now:"立即付款",
+                success_title:"预订成功", btn_print:"打印", btn_done:"完成"
+            },
+            ta: { 
+                nav_about:"எங்களை பற்றி", nav_book:"முன்பதிவு", status_open:"திறந்த", status_closed:"மூடப்பட்டது", status_maint:"பராமரிப்பு",
+                hero_title:"பிரீமியர் பயிற்சி மற்றும் ஓய்வு மையம்", 
+                hero_desc:"RISDA பயிற்சி மையம் (RISTEC) என்பது RISDA ஊழியர்களுக்கான அனைத்து பயிற்சிகளும் நடத்தப்படும் இடமாகும். போர்ட் டிக்சனில் முழுமையான வசதிகளை அனுபவிக்கவும்.",
+                btn_start_book:"முன்பதிவு செய்",
+                sec_subtitle:"விருப்பங்கள்", sec_title:"தங்குமிடம் & வசதிகள்",
+                tab_acco:"தங்கும் வசதி", tab_fac:"வசதிகள் & கூடங்கள்",
+                btn_book:"பதிவு", btn_sold:"முழு", unit:"அலகுகள்",
+                footer_desc:"ரப்பர் தொழில் சிறு உரிமையாளர்கள் மேம்பாட்டு ஆணையம் (RISDA) பயிற்சி மையம்.",
+                footer_links:"இணைப்புகள்", footer_social:"சமூகம்",
+                form_title:"முன்பதிவு பூர்த்தி", form_subtitle:"விவரங்களை நிரப்பவும்",
+                lbl_name:"பெயர்", lbl_email:"மின்னஞ்சல்", lbl_phone:"எண்", lbl_address:"முகவரி",
+                lbl_start:"உள்நுழைவு", lbl_end:"வெளியேறும்", lbl_duration:"காலம்", lbl_total:"மொத்தம்",
+                btn_pay_continue:"கட்டணம் தொடர",
+                pay_header:"பாதுகாப்பான கட்டணம்", btn_pay_now:"செலுத்து",
+                success_title:"வெற்றி", btn_print:"அச்சிடு", btn_done:"முடி"
+            }
+        };
+
+        window.changeLanguage = function(lang) {
+            currentLang = lang;
+            const t = translations[lang] || translations.ms;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (t[key]) el.innerText = t[key];
+            });
+            updateSystemStatusUI(); 
+            loadRooms(); 
+        }
+
+        async function init() {
+            try {
+                const { data } = await db.from('app_settings').select('*');
+                if(data) {
+                    data.forEach(s => {
+                        if(s.setting_key === 'system_status') systemStatus = s.setting_value;
+                        if(s.setting_key === 'company_name') companyInfo.name = s.setting_value;
+                        if(s.setting_key === 'company_reg_no') companyInfo.reg = s.setting_value;
+                        if(s.setting_key === 'company_address') companyInfo.addr = s.setting_value;
+                        if(s.setting_key === 'company_phone') companyInfo.phone = s.setting_value; // LOAD PHONE
+                        if(s.setting_key === 'tax_rate') companyInfo.taxRate = parseFloat(s.setting_value) || 0;
+                        if(s.setting_key === 'tax_name') companyInfo.taxName = s.setting_value || 'Tax';
+                    });
+                }
+                updateSystemStatusUI();
+                loadRooms();
+            } catch(e) { console.error(e); }
+        }
+
+        function updateSystemStatusUI() {
+            const badge = document.getElementById('systemStatusBadge');
+            const t = translations[currentLang] || translations.ms;
+            if (systemStatus === 'OPEN') { badge.className = 'badge bg-success rounded-pill px-3 py-2'; badge.innerText = t.status_open; }
+            else if (systemStatus === 'CLOSED') { badge.className = 'badge bg-danger rounded-pill px-3 py-2'; badge.innerText = t.status_closed; }
+            else { badge.className = 'badge bg-warning text-dark rounded-pill px-3 py-2'; badge.innerText = t.status_maint; }
+        }
+
+        function formatDateMY(dateString) {
+            if (!dateString) return '-';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('ms-MY', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        async function loadRooms() {
+            const accContainer = document.getElementById('accommodationContainer');
+            const facContainer = document.getElementById('facilityContainer');
+            try {
+                const { data: rooms } = await db.from('rooms').select('*').order('id');
+                if (!rooms) return;
+                accContainer.innerHTML = ''; facContainer.innerHTML = '';
+                const t = translations[currentLang] || translations.ms;
+                const accommodationList = ['VIP Room', 'VVIP Room', 'Shahbandar Accommodation Room', 'Nakhoda Accommodation Room'];
+
+                rooms.forEach(room => {
+                    let imgUrl = room.image_url || 'https://placehold.co/600x400';
+                    let isSoldOut = room.quantity_total <= 0;
+                    let isAcco = accommodationList.includes(room.name);
+                    let btnHtml = isSoldOut 
+                        ? `<button class="btn btn-secondary w-100 py-2 rounded-3 fw-bold" disabled>${t.btn_sold}</button>`
+                        : `<button class="btn-select rounded-3" onclick="bukaModalTempahan('${room.id}', '${room.name}', '${room.price}', '${imgUrl}')">${t.btn_book}</button>`;
+
+                    const html = `
+                        <div class="col-md-4">
+                            <div class="room-card">
+                                <div class="room-img-wrapper"><img src="${imgUrl}" alt="${room.name}"><div class="category-badge">${isAcco ? t.tab_acco : t.tab_fac}</div><div class="stock-badge">${room.quantity_total} ${t.unit}</div></div>
+                                <div class="room-body"><div class="room-title">${room.name}</div><div class="price-text mb-3">RM ${room.price}</div>${btnHtml}</div>
+                            </div>
+                        </div>`;
+                    if (isAcco) accContainer.insertAdjacentHTML('beforeend', html);
+                    else facContainer.insertAdjacentHTML('beforeend', html);
+                });
+            } catch (err) { console.error(err); }
+        }
+
+        function calculateTotal() {
+            const inDate = new Date(document.getElementById('checkIn').value);
+            const outDate = new Date(document.getElementById('checkOut').value);
+            const basePrice = parseFloat(document.getElementById('selectedRoomPrice').value || 0);
+            if(inDate && outDate && outDate > inDate) {
+                const diffDays = Math.ceil(Math.abs(outDate - inDate) / (1000 * 60 * 60 * 24)); 
+                const subtotal = basePrice * diffDays;
+                const tax = subtotal * (companyInfo.taxRate / 100); 
+                const grandTotal = subtotal + tax;
+                document.getElementById('calcDuration').innerText = `${diffDays} Hari`;
+                document.getElementById('calcSubtotal').innerText = `RM ${subtotal.toFixed(2)}`;
+                document.getElementById('lblTaxName').innerText = `${companyInfo.taxName} (${companyInfo.taxRate}%):`;
+                document.getElementById('calcSST').innerText = `RM ${tax.toFixed(2)}`;
+                document.getElementById('calcTotal').innerText = `RM ${grandTotal.toFixed(2)}`;
+                return { diffDays, subtotal, tax, grandTotal };
+            }
+            return null;
+        }
+
+        document.getElementById('checkIn').addEventListener('change', calculateTotal);
+        document.getElementById('checkOut').addEventListener('change', calculateTotal);
+
+        window.bukaModalTempahan = function(id, roomName, price, imgUrl) {
+            if (systemStatus !== 'OPEN') { Swal.fire({ icon: 'warning', title: 'Maaf', text: 'Sistem ditutup.' }); return; }
+            currentRoomId = id; 
+            document.getElementById('selectedRoomId').value = id;
+            document.getElementById('selectedRoomName').value = roomName;
+            document.getElementById('selectedRoomPrice').value = price;
+            document.getElementById('selectedRoomImg').value = imgUrl;
+            document.getElementById('displayRoomName').innerText = roomName;
+            document.getElementById('displayPrice').innerText = 'RM ' + price;
+            document.getElementById('formRoomImg').src = imgUrl;
+            document.getElementById('checkIn').value = ''; document.getElementById('checkOut').value = ''; document.getElementById('calcTotal').innerText = '-';
+            const modalEl = document.getElementById('bookingModal');
+            const modal = new bootstrap.Modal(modalEl);
+            modal.show();
+        }
+
+        document.getElementById('bookingForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            try {
+                const calc = calculateTotal();
+                if (!calc) { Swal.fire('Ralat', 'Pilih tarikh sah.', 'error'); return; }
+                currentBookingData = {
+                    room_name: document.getElementById('selectedRoomName').value,
+                    customer_name: document.getElementById('custName').value,
+                    customer_email: document.getElementById('custEmail').value,
+                    customer_phone: document.getElementById('custPhone').value,
+                    customer_address: document.getElementById('custAddress').value,
+                    check_in: document.getElementById('checkIn').value,
+                    check_out: document.getElementById('checkOut').value,
+                    total_price: calc.grandTotal, sst_amount: calc.tax, subtotal_amount: calc.subtotal, duration_days: calc.diffDays, room_img: document.getElementById('selectedRoomImg').value, status: 'Paid'
+                };
+                const safeText = (id, text) => { const el = document.getElementById(id); if(el) el.innerText = text; }
+                safeText('gatewayRoomName', currentBookingData.room_name);
+                safeText('gatewayTotal', 'RM ' + calc.grandTotal.toFixed(2));
+                safeText('gatewayDates', `${formatDateMY(currentBookingData.check_in)} - ${formatDateMY(currentBookingData.check_out)}`);
+                safeText('gatewayDuration', `${calc.diffDays} Hari`);
+                safeText('gatewaySubtotal', 'RM ' + calc.subtotal.toFixed(2));
+                safeText('gwTaxName', companyInfo.taxName);
+                safeText('gatewaySST', 'RM ' + calc.tax.toFixed(2));
+                safeText('payBtnAmount', `(RM ${calc.grandTotal.toFixed(2)})`);
+                const img = document.getElementById('gatewayImg'); if(img) img.src = currentBookingData.room_img; 
+                
+                const formModalEl = document.getElementById('bookingModal');
+                const formModal = bootstrap.Modal.getInstance(formModalEl);
+                if (formModal) formModal.hide();
+                const payModal = new bootstrap.Modal(document.getElementById('paymentModal'));
+                payModal.show();
+            } catch(err) { console.error(err); }
+        });
+
+        window.selectBank = function(el, bankName) {
+            document.querySelectorAll('.gateway-card').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            document.getElementById('selectedBank').value = bankName;
+            document.getElementById('bankError').classList.add('d-none');
+        }
+
+        window.prosesPembayaran = async function() {
+            const activeTab = document.querySelector('#payTabs .active').innerText;
+            const bank = document.getElementById('selectedBank').value;
+            if (activeTab.includes('FPX') && !bank) { document.getElementById('bankError').classList.remove('d-none'); return; }
+            const btn = event.target; btn.innerHTML = 'Processing...'; btn.disabled = true;
+
+            setTimeout(async () => {
+                try {
+                    const { data: roomNow } = await db.from('rooms').select('quantity_total').eq('id', currentRoomId).single();
+                    if (roomNow.quantity_total <= 0) { Swal.fire('Oopps!', 'Sold Out!', 'error'); return; }
+                    await db.from('rooms').update({ quantity_total: roomNow.quantity_total - 1 }).eq('id', currentRoomId);
+                    
+                    const dataToSend = { ...currentBookingData }; delete dataToSend.room_img; delete dataToSend.sst_amount; delete dataToSend.subtotal_amount; delete dataToSend.duration_days;
+                    const { data } = await db.from('bookings').insert([dataToSend]).select();
+                    const newBooking = data[0];
+                    const bookingRef = `BK-2026-${String(newBooking.id).padStart(4, '0')}`;
+                    const invoiceRef = `INV-2026-${String(newBooking.id).padStart(4, '0')}`;
+
+                    const payModal = bootstrap.Modal.getInstance(document.getElementById('paymentModal'));
+                    if(payModal) payModal.hide();
+                    
+                    const safeText = (id, text) => { const el = document.getElementById(id); if(el) el.innerText = text; }
+                    safeText('invBookingId', bookingRef);
+                    safeText('invNumber', invoiceRef);
+                    safeText('invDate', new Date().toLocaleDateString('ms-MY', { day: '2-digit', month: 'long', year: 'numeric' }));
+                    safeText('invCompName', companyInfo.name);
+                    safeText('invCompReg', companyInfo.reg);
+                    safeText('invCompAddr', companyInfo.addr);
+                    safeText('invCompPhone', companyInfo.phone || ''); // PHONE UPDATED
+                    safeText('invName', newBooking.customer_name);
+                    safeText('invPhone', newBooking.customer_phone);
+                    safeText('invEmail', newBooking.customer_email);
+                    safeText('invAddress', newBooking.customer_address);
+                    safeText('invMethod', activeTab.includes('FPX') ? `FPX (${bank})` : 'DuitNow QR');
+                    safeText('invRoom', newBooking.room_name);
+                    safeText('invDates', `${formatDateMY(currentBookingData.check_in)} - ${formatDateMY(currentBookingData.check_out)}`);
+                    safeText('invDuration', currentBookingData.duration_days + ' Hari');
+                    safeText('invPrice', 'RM ' + currentBookingData.subtotal_amount.toFixed(2));
+                    safeText('invSubtotal', 'RM ' + currentBookingData.subtotal_amount.toFixed(2));
+                    safeText('invTaxName', `${companyInfo.taxName} (${companyInfo.taxRate}%):`);
+                    safeText('invSST', 'RM ' + currentBookingData.sst_amount.toFixed(2));
+                    safeText('invTotal', 'RM ' + currentBookingData.total_price.toFixed(2));
+                    
+                    new bootstrap.Modal(document.getElementById('invoiceModal')).show();
+                } catch(e) { console.error(e); Swal.fire('Error', 'Gagal memproses transaksi.', 'error'); } finally { btn.innerHTML='Bayar'; btn.disabled = false; }
+            }, 2000);
+        }
+
+        // --- SEARCH INVOICE FUNCTION ---
+        window.openSearchModal = function() {
+            new bootstrap.Modal(document.getElementById('searchModal')).show();
+        }
+
+        window.cariTempahan = async function() {
+            const query = document.getElementById('searchQuery').value.trim();
+            if(!query) { Swal.fire('Ralat', 'Sila masukkan No. Tempahan', 'error'); return; }
+
+            // Extract ID (BK-2026-0022 -> 22)
+            const parts = query.split('-');
+            const id = parseInt(parts[parts.length - 1]);
+
+            if(isNaN(id)) { Swal.fire('Ralat', 'Format nombor tidak sah.', 'error'); return; }
+
+            try {
+                const { data, error } = await db.from('bookings').select('*').eq('id', id).single();
+                
+                if(error || !data) {
+                    Swal.fire('Tiada Rekod', 'Tempahan tidak dijumpai.', 'warning');
+                } else {
+                    // Populate Invoice Data
+                    bootstrap.Modal.getInstance(document.getElementById('searchModal')).hide();
+                    
+                    const padId = String(data.id).padStart(4, '0');
+                    const diffDays = Math.ceil((new Date(data.check_out) - new Date(data.check_in))/(1000*60*60*24));
+                    const sst = data.sst_amount || (data.total_price * (companyInfo.taxRate/100)); // Anggaran kalau data lama tak ada column SST
+                    const subtotal = data.total_price - sst;
+
+                    const safeText = (id, text) => { const el = document.getElementById(id); if(el) el.innerText = text; }
+                    safeText('invBookingId', `BK-2026-${padId}`);
+                    safeText('invNumber', `INV-2026-${padId}`);
+                    safeText('invDate', formatDateMY(data.created_at));
+                    safeText('invCompName', companyInfo.name);
+                    safeText('invCompReg', companyInfo.reg);
+                    safeText('invCompAddr', companyInfo.addr);
+                    safeText('invCompPhone', companyInfo.phone); // PHONE
+                    safeText('invName', data.customer_name);
+                    safeText('invPhone', data.customer_phone);
+                    safeText('invEmail', data.customer_email);
+                    safeText('invAddress', data.customer_address);
+                    safeText('invMethod', 'Online Transfer');
+                    safeText('invRoom', data.room_name);
+                    safeText('invDates', `${formatDateMY(data.check_in)} - ${formatDateMY(data.check_out)}`);
+                    safeText('invDuration', diffDays + ' Hari');
+                    safeText('invPrice', 'RM ' + subtotal.toFixed(2));
+                    safeText('invSubtotal', 'RM ' + subtotal.toFixed(2));
+                    safeText('invTaxName', `${companyInfo.taxName} (${companyInfo.taxRate}%):`);
+                    safeText('invSST', 'RM ' + sst.toFixed(2));
+                    safeText('invTotal', 'RM ' + data.total_price.toFixed(2));
+
+                    new bootstrap.Modal(document.getElementById('invoiceModal')).show();
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        window.downloadInvoice = function() {
+            const element = document.getElementById('printableInvoice');
+            const clone = element.cloneNode(true);
+            const container = document.createElement('div');
+            container.style.position = 'fixed'; container.style.top = '0'; container.style.left = '0'; container.style.width = '800px'; container.style.zIndex = '-9999'; container.style.background = 'white'; container.style.color = '#000';
+            clone.style.width = '100%'; clone.style.padding = '40px'; clone.style.display = 'block';
+            container.appendChild(clone); document.body.appendChild(container);
+            const opt = { margin: 0.5, filename: `Invois.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, scrollY: 0 }, jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' } };
+            window.html2pdf().set(opt).from(clone).save().then(() => document.body.removeChild(container));
+        }
+
+        let currentFontSize = 1;
+        window.resizeText = function(m) {
+            if (m === 1 && currentFontSize < 1.3) currentFontSize += 0.1;
+            if (m === -1 && currentFontSize > 0.8) currentFontSize -= 0.1;
+            document.body.style.fontSize = currentFontSize + 'rem';
+        }
+        window.toggleContrast = function() { document.body.classList.toggle('high-contrast'); }
+
+        init();
+    </script>
+</body>
+</html>

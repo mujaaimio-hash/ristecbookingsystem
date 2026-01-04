@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel | RISTEC</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;500;700;800&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <script>
+        const role = sessionStorage.getItem('ristec_role');
+        const isAuth = sessionStorage.getItem('ristec_auth');
+        if (!isAuth || !role) { window.location.href = 'login.html'; }
+    </script>
+
+    <style>
+        :root { --primary: #1a237e; --accent: #ffc107; --bg: #f4f6f8; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: var(--bg); }
+        
+        /* SIDEBAR */
+        .sidebar { width: 260px; background: var(--primary); min-height: 100vh; color: white; position: fixed; z-index: 100; transition: 0.3s; }
+        .sidebar-brand { padding: 20px; font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 1.2rem; display: flex; align-items: center; gap: 10px; }
+        .sidebar-brand img { height: 40px; background: white; padding: 2px; border-radius: 4px; }
+        .nav-link { color: rgba(255,255,255,0.7); margin: 5px 15px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; padding: 10px 15px; font-weight: 500; }
+        .nav-link:hover, .nav-link.active { background: rgba(255,255,255,0.15); color: white; transform: translateX(5px); transition: 0.2s; }
+        .nav-link i { width: 25px; }
+        
+        /* CONTENT */
+        .main-content { margin-left: 260px; padding: 30px; }
+        .card-custom { border: none; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); background: white; margin-bottom: 20px; transition: 0.3s; }
+        .card-custom:hover { box-shadow: 0 8px 25px rgba(0,0,0,0.08); }
+        
+        /* ROLE BASED DISPLAY */
+        body.role-staff .manager-only { display: none !important; }
+        
+        /* DASHBOARD STATS */
+        .stat-card { padding: 20px; border-radius: 12px; color: white; position: relative; overflow: hidden; }
+        .stat-card h3 { font-weight: 800; margin: 0; font-size: 2rem; }
+        .stat-card p { opacity: 0.8; margin: 0; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-icon { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); font-size: 3rem; opacity: 0.2; }
+        
+        /* INVOICE & PRINT */
+        .invoice-box { max-width: 800px; margin: auto; padding: 40px; border: 1px solid #eee; background: white; color: #333; }
+        @media print {
+            body * { visibility: hidden; height: 0; overflow: hidden; }
+            #printableInvoice, #printableInvoice * { visibility: visible; height: auto; overflow: visible; }
+            #printableInvoice { position: fixed; left: 0; top: 0; width: 100%; margin: 0; padding: 20px; background: white; z-index: 99999; border: none !important; }
+            .modal-header, .modal-footer, .btn-close, .modal-backdrop { display: none !important; }
+            html, body { height: 100%; margin: 0 !important; padding: 0 !important; overflow: hidden; }
+        }
+
+        /* STATUS CARDS */
+        .status-card { border: 2px solid #eee; border-radius: 12px; padding: 25px; text-align: center; cursor: pointer; transition: all 0.3s; opacity: 0.5; background: white; }
+        .status-card.active { opacity: 1; border-width: 3px; transform: scale(1.02); }
+        .status-card.active[data-status="OPEN"] { border-color: #198754; background-color: #d1e7dd; color: #0f5132; }
+        .status-card.active[data-status="CLOSED"] { border-color: #dc3545; background-color: #f8d7da; color: #842029; }
+        .status-card.active[data-status="MAINTENANCE"] { border-color: #ffc107; background-color: #fff3cd; color: #664d03; }
+        
+        /* CHART */
+        .timeline { border-left: 3px solid #dee2e6; margin-left: 20px; padding-left: 30px; position: relative; }
+        .timeline-item { position: relative; margin-bottom: 40px; }
+        .timeline-item::before { content: ''; position: absolute; left: -39px; top: 5px; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); border: 3px solid white; box-shadow: 0 0 0 3px #dee2e6; }
+        .timeline-title { font-weight: 700; margin-bottom: 5px; color: var(--primary); }
+    </style>
+</head>
+<body id="bodyClass">
+
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <img src="https://upload.wikimedia.org/wikipedia/en/thumb/d/da/RISDA_logo.svg/2560px-RISDA_logo.svg.png" alt="Logo">
+            <span>RISTEC ADMIN</span>
+        </div>
+        <nav class="nav flex-column mt-4">
+            <small class="text-white-50 ms-3 mb-2 text-uppercase" style="font-size:0.7rem; font-weight:700;">Utama</small>
+            <a class="nav-link active" onclick="switchTab('dashboard')"><i class="fa-solid fa-chart-line"></i> Dashboard</a>
+            <a class="nav-link" onclick="switchTab('bookings')"><i class="fa-solid fa-calendar-check"></i> Tempahan</a>
+            <a class="nav-link" onclick="switchTab('rooms')"><i class="fa-solid fa-bed"></i> Inventori Bilik</a>
+            
+            <div class="manager-only">
+                <small class="text-white-50 ms-3 mb-2 mt-3 text-uppercase" style="font-size:0.7rem; font-weight:700;">Pengurusan</small>
+                <a class="nav-link" onclick="switchTab('flowchart')"><i class="fa-solid fa-diagram-project"></i> Carta Alir</a>
+                <a class="nav-link" onclick="switchTab('users')"><i class="fa-solid fa-users-gear"></i> Tetapan Akses</a>
+                <a class="nav-link" onclick="switchTab('audit')"><i class="fa-solid fa-file-shield"></i> Audit Trail</a>
+                
+                <small class="text-white-50 ms-3 mb-2 mt-3 text-uppercase" style="font-size:0.7rem; font-weight:700;">Sistem</small>
+                <a class="nav-link" onclick="switchTab('settings')"><i class="fa-solid fa-sliders"></i> Konfigurasi</a>
+            </div>
+            
+            <a class="nav-link text-warning mt-4" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> Log Keluar</a>
+        </nav>
+    </div>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h3 class="fw-bold text-dark mb-0" id="pageTitle">Dashboard</h3>
+                <small class="text-muted">Admin Panel Sistem Tempahan</small>
+            </div>
+            <div class="bg-white px-3 py-2 rounded shadow-sm d-flex align-items-center">
+                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-2" style="width: 35px; height: 35px;">
+                    <i class="fa-solid fa-user-shield"></i>
+                </div>
+                <span class="badge bg-secondary" style="font-size: 0.7rem;" id="displayRole">...</span>
+            </div>
+        </div>
+
+        <div id="tab-dashboard" class="content-tab">
+            <div class="card card-custom p-3 mb-4">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-3"><label class="small fw-bold">Dari Tarikh</label><input type="date" class="form-control" id="filterStart"></div>
+                    <div class="col-md-3"><label class="small fw-bold">Hingga Tarikh</label><input type="date" class="form-control" id="filterEnd"></div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold">Jenis Bilik</label>
+                        <select class="form-select" id="filterRoom">
+                            <option value="all">Semua</option>
+                            <option value="acco">Penginapan</option>
+                            <option value="fac">Fasiliti</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3"><button class="btn btn-primary w-100" onclick="loadDashboard()"><i class="fa-solid fa-filter me-2"></i> Tapis</button></div>
+                </div>
+            </div>
+            <div class="row g-4 mb-4">
+                <div class="col-md-3"><div class="stat-card bg-primary"><p>Jualan</p><h3 id="statSales">RM 0</h3><i class="fa-solid fa-sack-dollar stat-icon"></i></div></div>
+                <div class="col-md-3"><div class="stat-card bg-success"><p>Bil. Tempahan</p><h3 id="statBookings">0</h3><i class="fa-solid fa-calendar-check stat-icon"></i></div></div>
+                <div class="col-md-3"><div class="stat-card bg-info text-white"><p>Check-In</p><h3 id="statCheckIn">0</h3><i class="fa-solid fa-suitcase-rolling stat-icon"></i></div></div>
+                <div class="col-md-3"><div class="stat-card bg-warning text-dark"><p>Check-Out</p><h3 id="statCheckOut">0</h3><i class="fa-solid fa-person-walking-luggage stat-icon"></i></div></div>
+            </div>
+            <div class="row">
+                <div class="col-md-8"><div class="card card-custom p-4"><h5 class="fw-bold mb-3">Tren Jualan</h5><canvas id="salesChart" height="150"></canvas></div></div>
+                <div class="col-md-4"><div class="card card-custom p-4"><h5 class="fw-bold mb-3">Pecahan</h5><canvas id="pieChart" height="200"></canvas></div></div>
+            </div>
+        </div>
+
+        <div id="tab-bookings" class="content-tab" style="display: none;">
+            <div class="card card-custom p-4">
+                <div class="d-flex justify-content-between mb-3"><h5 class="fw-bold">Senarai Tempahan</h5><button class="btn btn-sm btn-outline-primary" onclick="loadBookings()"><i class="fa-solid fa-sync"></i> Refresh</button></div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr><th>ID Tempahan</th><th>Tarikh Tempahan</th><th>Pelanggan</th><th>Bilik & Tarikh</th><th>Status</th><th class="text-end">Tindakan</th></tr>
+                        </thead>
+                        <tbody id="bookingTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-rooms" class="content-tab" style="display: none;">
+            <div class="card card-custom p-4"><h5 class="fw-bold mb-3">Baki Semasa Bilik</h5><div id="roomStockList" class="row g-3"></div></div>
+        </div>
+
+        <div id="tab-flowchart" class="content-tab manager-only" style="display: none;">
+            <div class="card card-custom p-5 text-center">
+                <h4 class="fw-bold text-primary mb-4">CARTA ALIR PROSES</h4>
+                <div class="d-flex justify-content-center flex-wrap gap-4 align-items-center">
+                    <div class="border p-3 rounded bg-light">1. Layari Web</div><i class="fa-solid fa-arrow-right text-muted"></i>
+                    <div class="border p-3 rounded bg-light">2. Pilih Bilik</div><i class="fa-solid fa-arrow-right text-muted"></i>
+                    <div class="border p-3 rounded bg-light">3. Isi Data</div><i class="fa-solid fa-arrow-right text-muted"></i>
+                    <div class="border p-3 rounded bg-info text-white">4. Bayar</div><i class="fa-solid fa-arrow-right text-muted"></i>
+                    <div class="border p-3 rounded bg-success text-white">5. Invois</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-users" class="content-tab manager-only" style="display: none;">
+            <div class="card card-custom p-4">
+                <div class="d-flex justify-content-between mb-4"><h5 class="fw-bold">Pengurusan Pengguna</h5><button class="btn btn-primary" onclick="openUserModal()"><i class="fa-solid fa-plus me-2"></i> Tambah</button></div>
+                <table class="table table-bordered"><thead class="table-light"><tr><th>Nama</th><th>ID</th><th>Role</th><th class="text-end">Aksi</th></tr></thead><tbody id="usersTableBody"></tbody></table>
+            </div>
+        </div>
+
+        <div id="tab-audit" class="content-tab manager-only" style="display: none;">
+            <div class="card card-custom p-4">
+                <h5 class="fw-bold mb-3">Jejak Audit</h5>
+                <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
+                    <table class="table table-striped table-hover small">
+                        <thead class="table-dark sticky-top"><tr><th>Masa</th><th>User</th><th>Aktiviti</th><th>Detail</th></tr></thead>
+                        <tbody id="auditTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab-settings" class="content-tab manager-only" style="display: none;">
+            <div class="card card-custom p-4 mb-4">
+                <h5 class="fw-bold mb-3">Status Sistem</h5>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4"><div class="status-card" id="card-OPEN" onclick="changeSystemStatus('OPEN')"><h5>OPEN</h5></div></div>
+                    <div class="col-md-4"><div class="status-card" id="card-CLOSED" onclick="changeSystemStatus('CLOSED')"><h5>CLOSED</h5></div></div>
+                    <div class="col-md-4"><div class="status-card" id="card-MAINTENANCE" onclick="changeSystemStatus('MAINTENANCE')"><h5>MAINTENANCE</h5></div></div>
+                </div>
+                <hr>
+                <h5 class="fw-bold mb-3">Syarikat & Cukai</h5>
+                <form id="companyForm">
+                    <div class="row g-3">
+                        <div class="col-6"><label>Nama Syarikat</label><input type="text" class="form-control" id="company_name"></div>
+                        <div class="col-6"><label>Reg No</label><input type="text" class="form-control" id="company_reg_no"></div>
+                        <div class="col-12"><label>Alamat</label><textarea class="form-control" id="company_address"></textarea></div>
+                        <div class="col-6"><label>No. Telefon (Invois)</label><input type="text" class="form-control" id="company_phone" placeholder="06-662 2000"></div>
+                        <div class="col-6"><label>Nama Cukai</label><input type="text" class="form-control" id="tax_name"></div>
+                        <div class="col-6"><label>Cukai (%)</label><input type="number" class="form-control" id="tax_rate"></div>
+                    </div>
+                    <div class="text-end mt-3"><button type="submit" class="btn btn-primary">Simpan</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="userModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h5 class="modal-title">Tambah Pengguna</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><form id="userForm"><div class="mb-3"><label>Nama</label><input type="text" class="form-control" id="uFullname" required></div><div class="mb-3"><label>Username</label><input type="text" class="form-control" id="uUsername" required></div><div class="mb-3"><label>Password</label><input type="password" class="form-control" id="uPassword" required></div><div class="mb-3"><label>Role</label><select class="form-select" id="uRole"><option value="staff">Staff</option><option value="manager">Manager</option></select></div><button type="submit" class="btn btn-primary w-100">Simpan</button></form></div></div></div></div>
+
+    <div class="modal fade" id="invoiceModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white"><h5 class="modal-title fw-bold"><i class="fa-solid fa-file-invoice me-2"></i> Paparan Invois</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body bg-light p-0">
+                    <div class="invoice-box" id="printableInvoice">
+                        <div class="d-flex justify-content-between border-bottom pb-3 mb-4">
+                            <div class="d-flex align-items-center">
+                                <img src="https://upload.wikimedia.org/wikipedia/en/thumb/d/da/RISDA_logo.svg/2560px-RISDA_logo.svg.png" style="height: 50px; margin-right: 15px;" crossorigin="anonymous">
+                                <div>
+                                    <h4 class="fw-bold text-primary mb-0">INVOIS</h4>
+                                    <small class="d-block text-muted" id="invCompName">...</small>
+                                    <small class="d-block text-muted" id="invCompReg">...</small>
+                                    <small class="d-block text-muted" id="invCompAddr">...</small>
+                                    <small class="d-block text-muted fw-bold" id="invCompPhone"><i class="fa-solid fa-phone me-1"></i>...</small>
+                                </div>
+                            </div>
+                            <div class="text-end"><small class="text-muted text-uppercase d-block fw-bold" style="font-size: 0.7rem;">No. Invois</small><h5 class="fw-bold mb-1" id="invNumber">...</h5><div class="small text-muted mb-1">Ref: <span id="invBookingId">...</span></div><small class="d-block text-dark" id="invDate">...</small><div class="mt-2"><span class="badge bg-success border border-success px-3 py-1 fw-bold">PAID</span></div></div>
+                        </div>
+                        <div class="row mb-4"><div class="col-6"><strong class="text-muted small">PELANGGAN:</strong><br><span id="invName" class="fw-bold">...</span><br><small id="invPhone">...</small><br><small id="invEmail">...</small></div><div class="col-6 text-end"><strong class="text-muted small">KAEDAH BAYARAN:</strong><br>Online Transfer (FPX/QR)</div></div>
+                        <table class="table table-bordered mb-4"><thead class="bg-light"><tr><th>Perkara</th><th class="text-center">Tempoh</th><th class="text-end">Jumlah</th></tr></thead><tbody><tr><td><strong id="invRoom">...</strong><br><small class="text-muted" id="invDates">...</small></td><td class="text-center" id="invDuration">...</td><td class="text-end" id="invPrice">...</td></tr></tbody></table>
+                        <div class="row justify-content-end"><div class="col-5"><div class="d-flex justify-content-between mb-1"><span>Subtotal:</span> <strong id="invSubtotal">...</strong></div><div class="d-flex justify-content-between mb-1 text-muted"><span id="invTaxName">Cukai:</span> <span id="invSST">...</span></div><div class="d-flex justify-content-between border-top pt-2"><strong class="fs-5">JUMLAH:</strong> <strong class="fs-5 text-primary" id="invTotal">...</strong></div></div></div>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-center"><button class="btn btn-outline-dark" onclick="printInvoice()"><i class="fa-solid fa-print"></i> Cetak</button><button class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        const SUPABASE_URL = 'https://ttpyotufjrqcahommbut.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR0cHlvdHVmanJxY2Fob21tYnV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY3MDc1OTIsImV4cCI6MjA4MjI4MzU5Mn0.eb814rS0Ah9-j0XXrtt9ltamqGBsWkFLWtOzN-_EgiQ';
+
+        const { createClient } = supabase;
+        const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        const userRole = sessionStorage.getItem('ristec_role'); 
+        const userName = sessionStorage.getItem('ristec_user');
+        
+        document.getElementById('displayRole').innerText = userRole.toUpperCase();
+        if (userRole === 'staff') document.body.classList.add('role-staff'); 
+
+        function formatDT(dateString) {
+            if(!dateString) return '-';
+            return new Date(dateString).toLocaleString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+        }
+
+        async function logAudit(action, details) {
+            await db.from('audit_logs').insert([{ user_name: userName, action_type: action, details: details }]);
+        }
+
+        // --- DASHBOARD ---
+        window.loadDashboard = async function() {
+            const start = document.getElementById('filterStart').value;
+            const end = document.getElementById('filterEnd').value;
+            const roomType = document.getElementById('filterRoom').value;
+
+            let query = db.from('bookings').select('*');
+            if(start) query = query.gte('check_in', start);
+            if(end) query = query.lte('check_in', end);
+
+            const { data: bookings } = await query;
+            if(!bookings) return;
+
+            let total = 0, count = 0, inToday = 0, outToday = 0;
+            const today = new Date().toISOString().split('T')[0];
+            let acco = 0, fac = 0;
+            const salesByMonth = {};
+            const accList = ['VIP', 'VVIP', 'Shahbandar', 'Nakhoda'];
+
+            bookings.forEach(b => {
+                const isAcco = accList.some(k => b.room_name.includes(k));
+                if (roomType === 'acco' && !isAcco) return;
+                if (roomType === 'fac' && isAcco) return;
+
+                if (b.status !== 'Cancelled') {
+                    total += b.total_price;
+                    count++;
+                    const key = new Date(b.check_in).toLocaleString('ms-MY',{month:'short', year:'numeric'});
+                    if(!salesByMonth[key]) salesByMonth[key] = { sales:0, count:0 };
+                    salesByMonth[key].sales += b.total_price;
+                    salesByMonth[key].count++;
+                }
+                if (b.check_in === today) inToday++;
+                if (b.check_out === today) outToday++;
+                if (isAcco) acco++; else fac++;
+            });
+
+            document.getElementById('statSales').innerText = 'RM ' + total.toLocaleString();
+            document.getElementById('statBookings').innerText = count;
+            document.getElementById('statCheckIn').innerText = inToday;
+            document.getElementById('statCheckOut').innerText = outToday;
+
+            renderCharts(Object.keys(salesByMonth), Object.values(salesByMonth).map(v=>v.sales), Object.values(salesByMonth).map(v=>v.count), acco, fac);
+        }
+
+        let c1, c2;
+        function renderCharts(labels, sales, counts, acco, fac) {
+            const ctx1 = document.getElementById('salesChart');
+            const ctx2 = document.getElementById('pieChart');
+            if(c1) c1.destroy(); if(c2) c2.destroy();
+
+            c1 = new Chart(ctx1, {
+                type: 'line',
+                data: { labels: labels, datasets: [{ label: 'Jualan (RM)', data: sales, borderColor: '#1a237e', tension: 0.3 }] },
+                options: { plugins: { tooltip: { callbacks: { label: (ctx)=>`Jualan: RM ${ctx.parsed.y} | Bil: ${counts[ctx.dataIndex]}` } } } }
+            });
+            c2 = new Chart(ctx2, { type: 'doughnut', data: { labels: ['Penginapan','Fasiliti'], datasets: [{ data: [acco, fac], backgroundColor: ['#1a237e','#ffc107'] }] } });
+        }
+
+        // --- BOOKINGS & INVOICE ---
+        let allBookings = [];
+        let companyInfo = {}; 
+
+        async function fetchCompanyInfo() {
+            const { data } = await db.from('app_settings').select('*');
+            if(data) data.forEach(s => { companyInfo[s.setting_key] = s.setting_value; });
+        }
+
+        window.loadBookings = async function() {
+            await fetchCompanyInfo();
+            const tbody = document.getElementById('bookingTableBody');
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center">Loading...</td></tr>';
+            
+            const { data } = await db.from('bookings').select('*').order('created_at', { ascending: false });
+            allBookings = data || []; 
+            
+            tbody.innerHTML = '';
+            if(data) data.forEach(b => {
+                const padId = String(b.id).padStart(4, '0');
+                const btn = b.status === 'Paid' ? `<button class="btn btn-sm btn-warning" onclick="checkOut(${b.id}, '${b.room_name}')">Check-Out</button>` : '-';
+                tbody.insertAdjacentHTML('beforeend', `<tr><td><a href="#" onclick="showInvoice(${b.id})" class="fw-bold text-primary text-decoration-none">BK-2026-${padId}</a></td><td>${formatDT(b.created_at)}</td><td><b>${b.customer_name}</b><br><small class="text-muted">${b.customer_phone}</small></td><td>${b.room_name}</td><td><span class="badge bg-${b.status==='Paid'?'success':'secondary'}">${b.status}</span></td><td class="text-end">${btn}</td></tr>`);
+            });
+        }
+
+        window.showInvoice = function(id) {
+            const b = allBookings.find(x => x.id === id); if(!b) return;
+            const padId = String(b.id).padStart(4, '0');
+            const taxRate = parseFloat(companyInfo.tax_rate || 0);
+            const subtotal = b.total_price / (1 + (taxRate/100)); 
+            const tax = b.total_price - subtotal;
+            const diffDays = Math.ceil((new Date(b.check_out) - new Date(b.check_in))/(1000*60*60*24));
+
+            document.getElementById('invCompName').innerText = companyInfo.company_name || 'RISTEC';
+            document.getElementById('invCompReg').innerText = companyInfo.company_reg_no || '';
+            document.getElementById('invCompAddr').innerText = companyInfo.company_address || '';
+            document.getElementById('invCompPhone').innerText = companyInfo.company_phone || ''; // TEL NO DISPLAY
+            
+            document.getElementById('invBookingId').innerText = `BK-2026-${padId}`;
+            document.getElementById('invNumber').innerText = `INV-2026-${padId}`;
+            document.getElementById('invDate').innerText = formatDT(b.created_at);
+            
+            document.getElementById('invName').innerText = b.customer_name;
+            document.getElementById('invPhone').innerText = b.customer_phone;
+            document.getElementById('invEmail').innerText = b.customer_email;
+            
+            document.getElementById('invRoom').innerText = b.room_name;
+            document.getElementById('invDates').innerText = `${new Date(b.check_in).toLocaleDateString('ms-MY')} - ${new Date(b.check_out).toLocaleDateString('ms-MY')}`;
+            document.getElementById('invDuration').innerText = diffDays + ' Hari';
+            
+            document.getElementById('invPrice').innerText = 'RM ' + (b.total_price - (b.sst_amount||0)).toFixed(2); 
+            document.getElementById('invSubtotal').innerText = 'RM ' + (b.total_price - (b.sst_amount||0)).toFixed(2);
+            document.getElementById('invTaxName').innerText = `${companyInfo.tax_name} (${companyInfo.tax_rate}%)`;
+            document.getElementById('invSST').innerText = 'RM ' + (b.sst_amount || 0).toFixed(2);
+            document.getElementById('invTotal').innerText = 'RM ' + b.total_price.toFixed(2);
+
+            new bootstrap.Modal(document.getElementById('invoiceModal')).show();
+        }
+
+        window.printInvoice = function() {
+            const element = document.getElementById('printableInvoice');
+            const clone = element.cloneNode(true);
+            const container = document.createElement('div');
+            container.style.position = 'fixed'; container.style.top = '0'; container.style.left = '0'; container.style.width = '800px'; container.style.zIndex = '-9999'; container.style.background = 'white'; container.appendChild(clone);
+            document.body.appendChild(container);
+            const opt = { margin: 0.5, filename: `Invois.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, scrollY: 0 }, jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' } };
+            window.html2pdf().set(opt).from(clone).save().then(() => document.body.removeChild(container));
+        }
+
+        window.checkOut = async function(id, name) {
+            if(confirm('Sahkan Check-Out?')) {
+                const { data: r } = await db.from('rooms').select('*').eq('name', name).single();
+                await db.from('rooms').update({ quantity_total: r.quantity_total + 1 }).eq('id', r.id);
+                await db.from('bookings').update({ status: 'Completed' }).eq('id', id);
+                await logAudit('CHECK_OUT', `Check-out: ${name} (ID: ${id})`);
+                loadBookings(); loadDashboard();
+            }
+        }
+        window.loadUsers = async function() {
+            const tbody = document.getElementById('usersTableBody');
+            const { data } = await db.from('users').select('*').order('id');
+            tbody.innerHTML = '';
+            if(data) data.forEach(u => tbody.insertAdjacentHTML('beforeend', `<tr><td>${u.full_name}</td><td>${u.username}</td><td>${u.role}</td><td class="text-end"><button class="btn btn-sm btn-outline-danger" onclick="deleteUser(${u.id}, '${u.username}')">Hapus</button></td></tr>`));
+        }
+        window.openUserModal = function() { new bootstrap.Modal(document.getElementById('userModal')).show(); }
+        document.getElementById('userForm').addEventListener('submit', async(e)=>{
+            e.preventDefault();
+            const u = { username: document.getElementById('uUsername').value, password: document.getElementById('uPassword').value, full_name: document.getElementById('uFullname').value, role: document.getElementById('uRole').value };
+            const { error } = await db.from('users').insert([u]);
+            if(!error) { await logAudit('ADD_USER', `Tambah: ${u.username}`); bootstrap.Modal.getInstance(document.getElementById('userModal')).hide(); loadUsers(); }
+        });
+        window.deleteUser = async function(id, name) { if(confirm('Padam?')) { await db.from('users').delete().eq('id', id); await logAudit('DEL_USER', name); loadUsers(); }}
+        
+        window.loadAudit = async function() {
+            const tbody = document.getElementById('auditTableBody');
+            const { data } = await db.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(50);
+            tbody.innerHTML = '';
+            if(data) data.forEach(a => tbody.insertAdjacentHTML('beforeend', `<tr><td>${formatDT(a.created_at)}</td><td>${a.user_name}</td><td>${a.action_type}</td><td>${a.details}</td></tr>`));
+        }
+
+        window.loadStatus = async function() {
+            await fetchCompanyInfo();
+            if(companyInfo.system_status) {
+                document.querySelectorAll('.status-card').forEach(c=>c.classList.remove('active'));
+                document.getElementById(`card-${companyInfo.system_status}`)?.classList.add('active');
+            }
+        }
+        window.changeSystemStatus = async function(val) { await db.from('app_settings').update({ setting_value: val }).eq('setting_key', 'system_status'); await logAudit('STATUS', val); loadStatus(); }
+        document.getElementById('companyForm').addEventListener('submit', async(e)=>{ e.preventDefault(); const inputs = document.querySelectorAll('#companyForm input, #companyForm textarea'); for(const i of inputs) { await db.from('app_settings').update({setting_value: i.value}).eq('setting_key', i.id); } await logAudit('CONFIG', 'Update info'); Swal.fire('Ok','Saved','success'); });
+
+        window.logout = function() { sessionStorage.clear(); window.location.href = 'login.html'; }
+        window.switchTab = function(t) {
+            document.querySelectorAll('.content-tab').forEach(e => e.style.display = 'none');
+            document.getElementById('tab-' + t).style.display = 'block';
+            document.querySelectorAll('.nav-link').forEach(e => e.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            document.getElementById('pageTitle').innerText = t.toUpperCase();
+            if(t==='dashboard') loadDashboard(); if(t==='bookings') loadBookings(); if(t==='rooms') window.loadRoomMonitor(); if(t==='users') loadUsers(); if(t==='audit') loadAudit(); if(t==='settings') loadStatus();
+        }
+
+        loadDashboard();
+        window.loadRoomMonitor = async function() { const c = document.getElementById('roomStockList'); c.innerHTML=''; const { data } = await db.from('rooms').select('*'); data.forEach(r => c.insertAdjacentHTML('beforeend', `<div class="col-4"><div class="p-3 bg-white border rounded"><b>${r.name}</b><br>${r.quantity_total} Unit</div></div>`)); }
+    </script>
+</body>
+</html>

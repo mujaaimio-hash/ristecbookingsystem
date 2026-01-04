@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | RISTEC Admin</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;500;700;800&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+
+    <style>
+        body, html { height: 100%; margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; overflow: hidden; }
+        
+        /* BACKGROUND VIDEO & OVERLAY */
+        #bg-video {
+            position: fixed; right: 0; bottom: 0;
+            min-width: 100%; min-height: 100%;
+            z-index: -2; object-fit: cover;
+        }
+        .overlay {
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.5); /* Gelap sikit supaya tulisan jelas */
+            z-index: -1;
+        }
+
+        /* LOGIN CARD */
+        .login-wrapper {
+            height: 100%; display: flex; align-items: center; justify-content: center;
+        }
+        .login-card {
+            width: 100%; max-width: 420px;
+            padding: 45px;
+            background: rgba(255, 255, 255, 0.95); /* Sedikit lutsinar nampak premium */
+            border-radius: 16px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            backdrop-filter: blur(5px);
+        }
+        .form-control { 
+            border-radius: 8px; 
+            padding: 12px; 
+            border: 1px solid #ddd;
+            font-size: 0.95rem;
+        }
+        .form-control:focus {
+            box-shadow: 0 0 0 3px rgba(26, 35, 126, 0.15);
+            border-color: #1a237e;
+        }
+        .btn-primary { 
+            padding: 12px; 
+            border-radius: 8px; 
+            background: #1a237e; 
+            border: none; 
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            transition: 0.3s;
+        }
+        .btn-primary:hover { background: #000051; transform: translateY(-2px); }
+    </style>
+</head>
+<body>
+
+    <video autoplay muted loop id="bg-video">
+        <source src="public/video1.mp4" type="video/mp4">
+    </video>
+    <div class="overlay"></div>
+
+    <div class="login-wrapper">
+        <div class="login-card">
+            <div class="text-center mb-4">
+                <img src="https://upload.wikimedia.org/wikipedia/en/thumb/d/da/RISDA_logo.svg/2560px-RISDA_logo.svg.png" style="height: 70px; margin-bottom: 20px;">
+                <h4 class="fw-bold" style="color: #1a237e;">RISTEC ADMIN</h4>
+                <p class="text-muted small">Sila log masuk untuk meneruskan</p>
+            </div>
+            
+            <form id="loginForm">
+                <div class="mb-3">
+                    <label class="fw-bold small text-uppercase text-secondary mb-1">ID Pengguna</label>
+                    <input type="text" class="form-control" id="username" placeholder="Masukkan ID Pengguna" required>
+                </div>
+                <div class="mb-4">
+                    <label class="fw-bold small text-uppercase text-secondary mb-1">Kata Laluan</label>
+                    <input type="password" class="form-control" id="password" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">LOG MASUK</button>
+            </form>
+            
+            <div class="text-center mt-4">
+                <small class="text-muted" style="font-size: 0.75rem;">&copy; 2026 Pusat Latihan RISDA (RISTEC)</small>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. Check Session - Kalau dah login, terus masuk admin
+        if(sessionStorage.getItem('ristec_auth')) {
+            window.location.href = 'admin.html';
+        }
+
+        // 2. Setup Supabase
+        const SUPABASE_URL = 'https://ttpyotufjrqcahommbut.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR0cHlvdHVmanJxY2Fob21tYnV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY3MDc1OTIsImV4cCI6MjA4MjI4MzU5Mn0.eb814rS0Ah9-j0XXrtt9ltamqGBsWkFLWtOzN-_EgiQ';
+
+        const { createClient } = supabase;
+        const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // 3. Handle Login
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const btn = e.target.querySelector('button');
+            const originalText = btn.innerText;
+            
+            // UI Loading
+            btn.innerText = 'Memproses...'; 
+            btn.disabled = true;
+
+            const userInp = document.getElementById('username').value.trim();
+            const passInp = document.getElementById('password').value.trim();
+
+            try {
+                // Check Database
+                const { data, error } = await db
+                    .from('users')
+                    .select('*')
+                    .eq('username', userInp)
+                    .eq('password', passInp)
+                    .maybeSingle();
+
+                if (error) {
+                    console.error(error);
+                    throw new Error('Ralat sambungan database.');
+                }
+
+                if (!data) {
+                    throw new Error('ID Pengguna atau Kata Laluan tidak sah.');
+                }
+
+                // Login Berjaya - Simpan Session
+                sessionStorage.setItem('ristec_auth', 'true');
+                sessionStorage.setItem('ristec_role', data.role); // manager / staff
+                sessionStorage.setItem('ristec_user', data.username);
+
+                // Rekod Audit (Fire & Forget)
+                db.from('audit_logs').insert([{ 
+                    user_name: userInp, 
+                    action_type: 'LOGIN', 
+                    details: 'Log masuk ke sistem berjaya' 
+                }]).then(() => {});
+
+                // Alert & Redirect
+                const Toast = Swal.mixin({
+                    toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, timerProgressBar: true
+                });
+                
+                Toast.fire({ icon: 'success', title: 'Log masuk berjaya!' }).then(() => {
+                    window.location.href = 'admin.html';
+                });
+
+            } catch (err) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Akses Ditolak',
+                    text: err.message,
+                    confirmButtonColor: '#1a237e'
+                });
+                btn.innerText = originalText; 
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
